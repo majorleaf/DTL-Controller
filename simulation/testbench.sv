@@ -32,13 +32,13 @@ module traffic_light_controller_tb;
         .road_b_green  (road_b_green)
     );
 
-    // 1. Generate periodic clock signal
+    
     initial begin
         clk = 1'b0;
         forever #(CLK_PERIOD / 2) clk = ~clk;
     end
 
-    // 2. Continuous safety check on every clock edge
+    
     always @(posedge clk) begin
         if (!reset) begin
             // Requirement: Both roads must never display Green simultaneously
@@ -61,7 +61,7 @@ module traffic_light_controller_tb;
         end
     end
 
-    // Helper task: wait N simulated seconds and print current light status
+
     task wait_seconds;
         input integer num_sec;
         begin
@@ -69,20 +69,16 @@ module traffic_light_controller_tb;
         end
     endtask
 
-    // 3. Stimulus and sequence/duration verification
     initial begin
-        // Dump waveforms for EDA Playground (EPWave) / GTKWave
         $dumpfile("dump.vcd");
         $dumpvars(0, traffic_light_controller_tb);
 
         $display("=== Starting Traffic Light Controller Verification ===");
 
-        // Apply synchronous reset
         reset = 1'b1;
         repeat (2) @(posedge clk);
         reset = 1'b0;
 
-        // Verify full Cycle 1 (26 seconds total)
         // State 1: Road A = Green, Road B = Red (10 seconds)
         #1;
         if (!(road_a_green && road_b_red))
