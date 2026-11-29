@@ -6,7 +6,7 @@ module traffic_light_controller #(
     parameter integer YELLOW_SEC  = 3           // Duration for Yellow states (S2 and S4)
 )(
     input  wire clk,
-    input  wire reset,         // Active-high synchronous reset
+    input  wire reset,         
     output reg  road_a_red,
     output reg  road_a_yellow,
     output reg  road_a_green,
@@ -26,16 +26,10 @@ module traffic_light_controller #(
     localparam integer DIV_MAX = (CLK_FREQ_HZ > 0) ? (CLK_FREQ_HZ - 1) : 0;
     reg [$clog2(CLK_FREQ_HZ + 1)-1:0] div_cnt;
     wire sec_tick = (div_cnt == DIV_MAX);
-
-    // Elapsed seconds counter within the current state
     localparam integer MAX_SEC = (GREEN_SEC > YELLOW_SEC) ? GREEN_SEC : YELLOW_SEC;
     reg [$clog2(MAX_SEC + 1)-1:0] sec_cnt;
-
-    // Active state target duration in seconds
     reg [$clog2(MAX_SEC + 1)-1:0] target_sec;
     wire state_done = sec_tick && (sec_cnt + 1 >= target_sec);
-
-    // 1. Clock divider (1 Hz tick generator)
     always @(posedge clk) begin
         if (reset) begin
             div_cnt <= 0;
@@ -46,7 +40,7 @@ module traffic_light_controller #(
         end
     end
 
-    // 2. State duration counter
+    
     always @(posedge clk) begin
         if (reset) begin
             sec_cnt <= 0;
@@ -57,7 +51,7 @@ module traffic_light_controller #(
         end
     end
 
-    // 3. Sequential state register
+
     always @(posedge clk) begin
         if (reset) begin
             state <= S1;
@@ -66,7 +60,7 @@ module traffic_light_controller #(
         end
     end
 
-    // 4. Combinational target duration & next-state logic
+    
     always @(*) begin
         target_sec = GREEN_SEC;
         next_state = state;
