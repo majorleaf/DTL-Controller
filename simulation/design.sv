@@ -1,94 +1,134 @@
-//==============================================================================
-// Module      : traffic_light_controller
-// Description : FSM-based traffic light controller for a two-road intersection
-//               (Road A and Road B). Moore machine + clock-cycle counter.
-//
-// Sequence (repeats forever):
-//   S_A_GREEN  : A=Green , B=Red    -> 10 s
-//   S_A_YELLOW : A=Yellow, B=Red    ->  3 s
-//   S_B_GREEN  : A=Red   , B=Green  -> 10 s
-//   S_B_YELLOW : A=Red   , B=Yellow ->  3 s
-//
-// Parameters:
-//   CLK_FREQ : input clock frequency in Hz (clock cycles per second)
-//   G_TIME   : green duration in seconds  (default 10)
-//   Y_TIME   : yellow duration in seconds (default 3)
-//
-// Reset : synchronous, active-high. Forces S_A_GREEN and clears the counter.
-//==============================================================================
-`timescale 1ns/1ps
+`timescale 1ns / 1ps
 
 module traffic_light_controller #(
-    parameter CLK_FREQ = 50_000_000,   // 50 MHz board clock (change as needed)
-    parameter G_TIME   = 10,           // green time  [s]
-    parameter Y_TIME   = 3             // yellow time [s]
+    parameter integer CLK_FREQ_HZ = 50_000_000, // System clock frequency (default: 50 MHz)
+    parameter integer GREEN_SEC   = 10,         // Duration for Green states (S1 and S3)
+    parameter integer YELLOW_SEC  = 3           // Duration for Yellow states (S2 and S4)
 )(
-    input  wire       clk,       // system clock
-    input  wire       rst,       // synchronous active-high reset
-    output reg        a_red,     // Road A lights
-    output reg        a_yellow,
-    output reg        a_green,
-    output reg        b_red,     // Road B lights
-    output reg        b_yellow,
-    output reg        b_green
+    input  wire clk,
+    input  wire reset,         // Active-high synchronous reset
+    output reg  road_a_red,
+    output reg  road_a_yellow,
+    output reg  road_a_green,
+    output reg  road_b_red,
+    output reg  road_b_yellow,
+    output reg  road_b_green
 );
 
-    //clock cycles 
-    localparam [31:0] G_CYCLES = G_TIME * CLK_FREQ;
-    localparam [31:0] Y_CYCLES = Y_TIME * CLK_FREQ;
+    // State encoding (Moore FSM)
+    localparam [1:0] S1 = 2'b00; // Road A: Green (10s), Road B: Red
+    localparam [1:0] S2 = 2'b01; // Road A: Yellow (3s), Road B: Red
+    localparam [1:0] S3 = 2'b10; // Road A: Red, Road B: Green (10s)
+    localparam [1:0] S4 = 2'b11; // Road A: Red, Road B: Yellow (3s)
 
-    
-    localparam [1:0] S_A_GREEN  = 2'b00,   // State 1
-                     S_A_YELLOW = 2'b01,   // State 2
-                     S_B_GREEN  = 2'b10,   // State 3
-                     S_B_YELLOW = 2'b11;   // State 4
+    reg [1:0] state, next_state;
 
-    reg [1:0]  state, next_state;
-    reg [31:0] count;                      // clock-cycle counter
-    reg [31:0] state_cycles;               // duration of the current state
+    localparam integer DIV_MAX = (CLK_FREQ_HZ > 0) ? (CLK_FREQ_HZ - 1) : 0;
+    reg [$clog2(CLK_FREQ_HZ + 1)-1:0] div_cnt;
+    wire sec_tick = (div_cnt == DIV_MAX);
 
+    // Elapsed seconds counter within the current state
+    localparam integer MAX_SEC = (GREEN_SEC > YELLOW_SEC) ? GREEN_SEC : YELLOW_SEC;
+    reg [$clog2(MAX_SEC + 1)-1:0] sec_cnt;
 
-    always @(*) begin
-        case (state)
-            S_A_GREEN,
-            S_B_GREEN : state_cycles = G_CYCLES;
-            default   : state_cycles = Y_CYCLES;
-        endcase
-    end
+    // Active state target duration in seconds
+    reg [$clog2(MAX_SEC + 1)-1:0] target_sec;
+    wire state_done = sec_tick && (sec_cnt + 1 >= target_sec);
 
-    wire time_up = (count == state_cycles - 32'd1);
-
-    
+    // 1. Clock divider (1 Hz tick generator)
     always @(posedge clk) begin
-        if (rst) begin
-            state <= S_A_GREEN;
-            count j<= 32'd0;
-        end else if (time_up) begin
-            state <= next_state;
-            count <= 32'd0;
+        if (reset) begin
+            div_cnt <= 0;
+        end else if (sec_tick) begin
+            div_cnt <= 0;
         end else begin
-            count <= count + 32'd1;
+            div_cnt <= div_cnt + 1'b1;
         end
-  
+    end
+
+    // 2. State duration counter
+    always @(posedge clk) begin
+        if (reset) begin
+            sec_cnt <= 0;
+        end else if (state != next_state) begin
+            sec_cnt <= 0;
+        end else if (sec_tick) begin
+            sec_cnt <= sec_cnt + 1'b1;
+        end
+    end
+
+    // 3. Sequential state register
+    always @(posedge clk) begin
+        if (reset) begin
+            state <= S1;
+        end else begin
+            state <= next_state;
+        end
+    end
+
+    // 4. Combinational target duration & next-state logic
     always @(*) begin
+        target_sec = GREEN_SEC;
+        next_state = state;
+
         case (state)
-            S_A_GREEN  : next_state = S_A_YELLOW;
-            S_A_YELLOW : next_state = S_B_GREEN;
-            S_B_GREEN  : next_state = S_B_YELLOW;
-            S_B_YELLOW : next_state = S_A_GREEN;
-            default    : next_state = S_A_GREEN;  
+            S1: begin
+                target_sec = GREEN_SEC;
+                if (state_done)
+                    next_state = S2;
+            end
+            S2: begin
+                target_sec = YELLOW_SEC;
+                if (state_done)
+                    next_state = S3;
+            end
+            S3: begin
+                target_sec = GREEN_SEC;
+                if (state_done)
+                    next_state = S4;
+            end
+            S4: begin
+                target_sec = YELLOW_SEC;
+                if (state_done)
+                    next_state = S1;
+            end
+            default: begin
+                target_sec = GREEN_SEC;
+                next_state = S1;
+            end
         endcase
     end
+
+    // 5. Moore output logic 
     always @(*) begin
-        // safe defaults: both roads RED
-        a_red = 1'b1; a_yellow = 1'b0; a_green = 1'b0;
-        b_red = 1'b1; b_yellow = 1'b0; b_green = 1'b0;
+        road_a_red    = 1'b0;
+        road_a_yellow = 1'b0;
+        road_a_green  = 1'b0;
+        road_b_red    = 1'b0;
+        road_b_yellow = 1'b0;
+        road_b_green  = 1'b0;
+
         case (state)
-            S_A_GREEN  : begin a_red = 1'b0; a_green  = 1'b1; end
-            S_A_YELLOW : begin a_red = 1'b0; a_yellow = 1'b1; end
-            S_B_GREEN  : begin b_red = 1'b0; b_green  = 1'b1; end
-            S_B_YELLOW : begin b_red = 1'b0; b_yellow = 1'b1; end
-            default    : ;   // both red
+            S1: begin // Road A Green, Road B Red
+                road_a_green = 1'b1;
+                road_b_red   = 1'b1;
+            end
+            S2: begin // Road A Yellow, Road B Red
+                road_a_yellow = 1'b1;
+                road_b_red    = 1'b1;
+            end
+            S3: begin // Road A Red, Road B Green
+                road_a_red   = 1'b1;
+                road_b_green = 1'b1;
+            end
+            S4: begin // Road A Red, Road B Yellow
+                road_a_red    = 1'b1;
+                road_b_yellow = 1'b1;
+            end
+            default: begin // Safe fallback to S1
+                road_a_green = 1'b1;
+                road_b_red   = 1'b1;
+            end
         endcase
     end
 
