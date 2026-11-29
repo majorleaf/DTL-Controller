@@ -6,16 +6,16 @@ Authors: Madandola James and Bamidele ayomide
 ## 1. Project overview and objectives
 A Finite State Machine (FSM) based traffic light controller for a two-road intersection (Road A and Road B), written in Verilog and verified with a self-checking testbench. Objectives: research FSMs and counters, design and implement the controller, verify it in simulation, document it, and collaborate with GitHub (branches, issues, pull requests).
 
-## 2. Problem statement and requirements
-Design a controller for Road A and Road B, each with Red, Yellow and Green outputs.
-1. Control two intersecting roads.
-2. Independent R/Y/G outputs per road.
-3. Never both Green at once.
-4. Green → Yellow → Red (Yellow always first).
-5. A Green ⇒ B Red, and vice-versa.
-6. Runs continuously through a fixed sequence.
-7. Implemented as an FSM.
-8. Durations set by clock + counter.
+## 2. Problem Statement and System Requirements
+Design a digital controller regulating vehicle traffic at an intersection of **Road A** and **Road B**, each equipped with independent **Red**, **Yellow**, and **Green** signal outputs:
+1. Control traffic signals for two intersecting roads (Road A and Road B).
+2. Provide independent Red, Yellow, and Green outputs for each road.
+3. Never allow both roads to display Green simultaneously.
+4. Always transition Green → Yellow → Red (Yellow must precede Red).
+5. Ensure Road A Green corresponds to Road B Red, and vice versa.
+6. Operate continuously through a fixed repeating sequence.
+7. Implement control logic using a Finite State Machine (FSM).
+8. Regulate signal durations using a clock and counter-based timing mechanism.
 
 | State | Road A | Road B | Duration |
 |---|---|---|---|
