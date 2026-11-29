@@ -56,15 +56,9 @@ Ports: `clk`, `rst` (sync, active-high) in; `a_red, a_yellow, a_green, b_red, b_
 ## 8. Simulation procedure and results
 **EDA Playground:** choose *Icarus Verilog*, paste the testbench in `testbench.sv` and the design in `design.sv`, tick *Open EPWave after run*, press Run.
 **Local (Icarus Verilog + GTKWave):**
-```bash
-make sim        # compile and run
-make wave       # open waveform in GTKWave
-```
 The testbench checks: correct sequence, exact duration of each state, never both Green, one colour per road, return to State 1 after a cycle, and mid-sequence reset.
 
-console result: `RESULT: ALL TESTS PASSED`.
-
-**Results:** *(paste your console output and waveform screenshots here – save images in `sim/`)*
+console result: `RESULT: ALL TESTS passed
 
  behaviour for reference: ![timing diagram](simulation/waveform.png)
 
